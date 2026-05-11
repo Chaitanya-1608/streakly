@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Streakly — Habit Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,300;9..144,600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0f0f0f;
+    --surface: #1a1a1a;
+    --surface2: #222222;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #f0ede8;
+    --muted: #7a7672;
+    --dim: #3a3835;
+    --accent: #e8c97e;
+    --accent-dim: rgba(232,201,126,0.12);
+    --radius: 14px;
+    --radius-sm: 8px;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'DM Mono', monospace; }
+
+  body { min-height: 100vh; }
+
+  .app { max-width: 420px; margin: 0 auto; padding: 0 0 100px; }
+
+  /* Header */
+  .header { padding: 36px 24px 20px; }
+  .header-top { display: flex; align-items: flex-start; justify-content: space-between; }
+  .app-name { font-family: 'Fraunces', serif; font-size: 28px; font-weight: 300; letter-spacing: -0.5px; color: var(--text); }
+  .app-name span { color: var(--accent); }
+  .date-chip { font-size: 10px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; margin-top: 6px; }
+  .add-fab { width: 38px; height: 38px; border-radius: 50%; background: var(--accent); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: transform 0.15s, opacity 0.15s; flex-shrink: 0; }
+  .add-fab:hover { transform: scale(1.08); }
+  .add-fab:active { transform: scale(0.95); }
+  .add-fab svg { width: 18px; height: 18px; stroke: #0f0f0f; stroke-width: 2.5; fill: none; stroke-linecap: round; }
+
+  /* Summary row */
+  .summary { display: flex; gap: 10px; padding: 0 24px 24px; }
+  .sum-card { flex: 1; background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius-sm); padding: 12px; }
+  .sum-val { font-family: 'Fraunces', serif; font-size: 24px; font-weight: 600; color: var(--text); line-height: 1; }
+  .sum-val.gold { color: var(--accent); }
+  .sum-label { font-size: 9px; color: var(--muted); letter-spacing: 0.07em; text-transform: uppercase; margin-top: 4px; }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 0; padding: 0 24px 18px; border-bottom: 0.5px solid var(--border); margin-bottom: 20px; }
+  .tab { font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; padding: 6px 14px; border-radius: 20px; cursor: pointer; color: var(--muted); background: transparent; border: none; transition: all 0.15s; }
+  .tab.active { color: var(--accent); background: var(--accent-dim); }
+
+  /* Habit cards */
+  .habits { padding: 0 24px; display: flex; flex-direction: column; gap: 12px; }
+
+  .habit-card { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 16px; position: relative; overflow: hidden; transition: border-color 0.2s; }
+  .habit-card.done-today { border-color: var(--border2); }
+  .habit-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; border-radius: 3px 0 0 3px; background: var(--dim); transition: background 0.3s; }
+  .habit-card.done-today::before { background: var(--accent); }
+
+  .card-top { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .habit-emoji { width: 36px; height: 36px; border-radius: 10px; background: var(--surface2); display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+  .habit-info { flex: 1; min-width: 0; }
+  .habit-name { font-size: 13px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .habit-streak { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .habit-streak b { color: var(--accent); }
+
+  .check-circle { width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--dim); background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; flex-shrink: 0; }
+  .check-circle:hover { border-color: var(--accent); }
+  .check-circle.checked { background: var(--accent); border-color: var(--accent); }
+  .check-circle svg { width: 14px; height: 14px; stroke: #0f0f0f; stroke-width: 2.5; fill: none; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity 0.15s; }
+  .check-circle.checked svg { opacity: 1; }
+
+  /* Week dots */
+  .week-row { display: flex; gap: 4px; justify-content: space-between; }
+  .week-day { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .wd-label { font-size: 9px; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
+  .wd-dot { width: 100%; aspect-ratio: 1; border-radius: 5px; background: var(--surface2); transition: background 0.2s; cursor: pointer; border: 0.5px solid transparent; max-width: 34px; }
+  .wd-dot.filled { background: var(--accent); }
+  .wd-dot.today-dot { border-color: var(--accent); }
+  .wd-dot.today-dot:not(.filled) { background: var(--accent-dim); }
+
+  /* Mini heatmap in card footer */
+  .card-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; padding-top: 10px; border-top: 0.5px solid var(--border); }
+  .best-label { font-size: 10px; color: var(--muted); }
+  .best-val { color: var(--text); }
+  .del-btn { font-size: 10px; color: var(--dim); background: none; border: none; cursor: pointer; letter-spacing: 0.05em; text-transform: uppercase; transition: color 0.15s; padding: 0; }
+  .del-btn:hover { color: #c0504d; }
+
+  /* Empty state */
+  .empty { padding: 60px 24px; text-align: center; }
+  .empty-icon { font-size: 36px; margin-bottom: 12px; opacity: 0.5; }
+  .empty-text { font-size: 13px; color: var(--muted); line-height: 1.7; }
+
+  /* Modal */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 200; align-items: flex-end; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal-sheet { background: var(--surface); border-radius: 20px 20px 0 0; padding: 28px 24px 40px; width: 100%; max-width: 420px; animation: slideUp 0.25s ease; border-top: 0.5px solid var(--border2); }
+  @keyframes slideUp { from { transform: translateY(40px); opacity:0; } to { transform: translateY(0); opacity:1; } }
+  .modal-title { font-family: 'Fraunces', serif; font-size: 20px; font-weight: 300; color: var(--text); margin-bottom: 20px; }
+
+  .field { margin-bottom: 16px; }
+  .field label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; display: block; margin-bottom: 6px; }
+  .field input { width: 100%; background: var(--surface2); border: 0.5px solid var(--border2); border-radius: var(--radius-sm); padding: 10px 12px; font-size: 13px; font-family: 'DM Mono', monospace; color: var(--text); outline: none; transition: border-color 0.15s; }
+  .field input:focus { border-color: var(--accent); }
+  .field input::placeholder { color: var(--muted); }
+
+  .emoji-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .emoji-opt { width: 100%; aspect-ratio: 1; border-radius: 8px; background: var(--surface2); border: 1.5px solid transparent; display: flex; align-items: center; justify-content: center; font-size: 20px; cursor: pointer; transition: all 0.15s; }
+  .emoji-opt.sel { border-color: var(--accent); background: var(--accent-dim); }
+  .emoji-opt:hover { background: var(--dim); }
+
+  .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+  .btn-cancel { flex: 1; padding: 11px; border-radius: var(--radius-sm); background: transparent; border: 0.5px solid var(--border2); color: var(--muted); font-size: 12px; font-family: 'DM Mono', monospace; cursor: pointer; letter-spacing: 0.05em; transition: all 0.15s; }
+  .btn-cancel:hover { border-color: var(--border2); color: var(--text); }
+  .btn-save { flex: 2; padding: 11px; border-radius: var(--radius-sm); background: var(--accent); border: none; color: #0f0f0f; font-size: 12px; font-family: 'DM Mono', monospace; font-weight: 500; cursor: pointer; letter-spacing: 0.05em; transition: opacity 0.15s; }
+  .btn-save:hover { opacity: 0.88; }
+
+  /* Toast */
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--surface2); border: 0.5px solid var(--border2); border-radius: 20px; padding: 8px 18px; font-size: 12px; color: var(--text); letter-spacing: 0.03em; transition: transform 0.3s ease, opacity 0.3s ease; opacity: 0; z-index: 300; white-space: nowrap; }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 0; }
+
+  /* Animations */
+  .habit-card { animation: fadeIn 0.25s ease; }
+  @keyframes fadeIn { from { opacity:0; transform: translateY(8px); } to { opacity:1; transform: translateY(0); } }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="header-top">
+      <div>
+        <div class="app-name">streak<span>.</span></div>
+        <div class="date-label" id="date-label"></div>
+      </div>
+      <button class="add-fab" onclick="openModal()" aria-label="Add habit">
+        <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="summary" id="summary"></div>
+
+  <div class="tabs">
+    <button class="tab active" id="tab-all" onclick="setTab('all')">All</button>
+    <button class="tab" id="tab-today" onclick="setTab('today')">Today</button>
+    <button class="tab" id="tab-hot" onclick="setTab('hot')">On Fire</button>
+  </div>
+
+  <div class="habits" id="habits-list"></div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal-overlay" onclick="handleOverlayClick(event)">
+  <div class="modal-sheet">
+    <div class="modal-title">New habit</div>
+    <div class="field">
+      <label>Name</label>
+      <input type="text" id="inp-name" placeholder="e.g. Morning journal" maxlength="40" />
+    </div>
+    <div class="field">
+      <label>Pick an icon</label>
+      <div class="emoji-grid" id="emoji-grid"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-save" onclick="saveHabit()">Add habit</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const EMOJIS = ['🏃','🧘','📖','💧','🌙','☀️','🏋️','🚴','🧠','✍️','🎯','🎸','🍎','🫁','🌿','🎨','💊','🧹','🙏','🐾','🏊','🚶','📝','🍵','🛏️','💻','🌅','🥗','🎤','🏄','🧩','🦷','🥦','📵','🏆','💤','🧴','🎻','🤸','🗺️','🧲','🫶','⚡','🎹','🌊','🏕️','🛡️','🌱'];
+
+const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const SHORT_DAYS = ['S','M','T','W','T','F','S'];
+
+const today = new Date();
+const todayIdx = today.getDay();
+
+let selectedEmoji = EMOJIS[0];
+let activeTab = 'all';
+
+// Storage helpers
+function load() {
+  try { return JSON.parse(localStorage.getItem('streakly_v2') || '[]'); } catch { return []; }
+}
+function save(habits) {
+  localStorage.setItem('streakly_v2', JSON.stringify(habits));
+}
+
+// Seed data if first visit
+function seedIfEmpty() {
+  const h = load();
+  if (h.length === 0) {
+    const seeds = [
+      { id: 's1', name: 'Morning walk', emoji: '🚶', done: genDone(9), createdAt: Date.now() },
+      { id: 's2', name: 'Read 20 mins', emoji: '📖', done: genDone(14), createdAt: Date.now() },
+      { id: 's3', name: 'Drink 8 glasses', emoji: '💧', done: genDone(21), createdAt: Date.now() },
+    ];
+    save(seeds);
+  }
+}
+
+function genDone(streak) {
+  // Build a done map keyed by YYYY-MM-DD
+  const done = {};
+  const d = new Date();
+  for (let i = 0; i < streak; i++) {
+    const k = dateKey(d);
+    done[k] = true;
+    d.setDate(d.getDate() - 1);
+  }
+  return done;
+}
+
+function dateKey(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function todayKey() { return dateKey(today); }
+
+function getWeekKeys() {
+  // Sun to Sat of current week
+  const keys = [];
+  const sun = new Date(today);
+  sun.setDate(today.getDate() - todayIdx);
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(sun);
+    d.setDate(sun.getDate() + i);
+    keys.push(dateKey(d));
+  }
+  return keys;
+}
+
+function calcStreak(done) {
+  let s = 0;
+  const d = new Date(today);
+  while (true) {
+    if (done[dateKey(d)]) { s++; d.setDate(d.getDate() - 1); }
+    else break;
+  }
+  return s;
+}
+
+function calcBestStreak(done) {
+  if (!done || Object.keys(done).length === 0) return 0;
+  const keys = Object.keys(done).filter(k=>done[k]).sort();
+  if (!keys.length) return 0;
+  let best = 1, cur = 1;
+  for (let i = 1; i < keys.length; i++) {
+    const prev = new Date(keys[i-1]);
+    const curr = new Date(keys[i]);
+    const diff = (curr - prev) / 86400000;
+    if (diff === 1) { cur++; best = Math.max(best, cur); }
+    else cur = 1;
+  }
+  return best;
+}
+
+// Render
+function setTab(t) {
+  activeTab = t;
+  document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-'+t).classList.add('active');
+  render();
+}
+
+function render() {
+  renderSummary();
+  renderHabits();
+}
+
+function renderSummary() {
+  const habits = load();
+  const tk = todayKey();
+  const doneToday = habits.filter(h => h.done[tk]).length;
+  const maxStreak = habits.reduce((m,h) => Math.max(m, calcStreak(h.done)), 0);
+  const totalDone = habits.reduce((m,h) => m + Object.values(h.done).filter(Boolean).length, 0);
+
+  document.getElementById('summary').innerHTML = `
+    <div class="sum-card"><div class="sum-val">${doneToday}/${habits.length}</div><div class="sum-label">Today</div></div>
+    <div class="sum-card"><div class="sum-val gold">${maxStreak}</div><div class="sum-label">Top streak</div></div>
+    <div class="sum-card"><div class="sum-val">${totalDone}</div><div class="sum-label">All time</div></div>
+  `;
+}
+
+function renderHabits() {
+  const habits = load();
+  const weekKeys = getWeekKeys();
+  const tk = todayKey();
+
+  let filtered = habits;
+  if (activeTab === 'today') filtered = habits.filter(h => !h.done[tk]);
+  if (activeTab === 'hot') filtered = habits.filter(h => calcStreak(h.done) >= 3).sort((a,b)=>calcStreak(b.done)-calcStreak(a.done));
+
+  const list = document.getElementById('habits-list');
+  if (filtered.length === 0) {
+    list.innerHTML = `<div class="empty"><div class="empty-icon">${activeTab==='hot'?'🔥':'✦'}</div><div class="empty-text">${activeTab==='today'?'All done for today!':activeTab==='hot'?'Keep going — 3 days builds a streak.':'No habits yet. Tap + to start.'}</div></div>`;
+    return;
+  }
+
+  list.innerHTML = filtered.map(h => {
+    const streak = calcStreak(h.done);
+    const best = calcBestStreak(h.done);
+    const donedToday = !!h.done[tk];
+    const weekDots = weekKeys.map((k, i) => {
+      const filled = !!h.done[k];
+      const isTodayDot = i === todayIdx;
+      return `<div class="week-day">
+        <span class="wd-label">${SHORT_DAYS[i]}</span>
+        <div class="wd-dot ${filled?'filled':''} ${isTodayDot?'today-dot':''}" onclick="toggleDay('${h.id}','${k}')" title="${DAYS[i]}"></div>
+      </div>`;
+    }).join('');
+
+    return `<div class="habit-card ${donedToday?'done-today':''}" id="card-${h.id}">
+      <div class="card-top">
+        <div class="habit-emoji">${h.emoji}</div>
+        <div class="habit-info">
+          <div class="habit-name">${h.name}</div>
+          <div class="habit-streak">${streak > 0 ? `<b>${streak} day${streak!==1?'s':''}</b> streak` : 'Start today'}</div>
+        </div>
+        <div class="check-circle ${donedToday?'checked':''}" onclick="toggleToday('${h.id}')" aria-label="${donedToday?'Unmark':'Mark done'}">
+          <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+      </div>
+      <div class="week-row">${weekDots}</div>
+      <div class="card-footer">
+        <div class="best-label">Best: <span class="best-val">${best} day${best!==1?'s':''}</span></div>
+        <button class="del-btn" onclick="deleteHabit('${h.id}')">Remove</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleToday(id) {
+  const habits = load();
+  const h = habits.find(x => x.id === id);
+  if (!h) return;
+  const tk = todayKey();
+  if (h.done[tk]) { delete h.done[tk]; showToast('Unmarked'); }
+  else { h.done[tk] = true; showToast('Done! 🔥'); }
+  save(habits);
+  render();
+}
+
+function toggleDay(id, key) {
+  const habits = load();
+  const h = habits.find(x => x.id === id);
+  if (!h) return;
+  if (h.done[key]) delete h.done[key];
+  else h.done[key] = true;
+  save(habits);
+  render();
+}
+
+function deleteHabit(id) {
+  if (!confirm('Remove this habit?')) return;
+  const habits = load().filter(h => h.id !== id);
+  save(habits);
+  render();
+  showToast('Habit removed');
+}
+
+// Modal
+function openModal() {
+  selectedEmoji = EMOJIS[0];
+  document.getElementById('inp-name').value = '';
+  renderEmojiGrid();
+  document.getElementById('modal-overlay').classList.add('open');
+  setTimeout(() => document.getElementById('inp-name').focus(), 300);
+}
+
+function closeModal() { document.getElementById('modal-overlay').classList.remove('open'); }
+
+function handleOverlayClick(e) { if (e.target === document.getElementById('modal-overlay')) closeModal(); }
+
+function renderEmojiGrid() {
+  document.getElementById('emoji-grid').innerHTML = EMOJIS.map(em =>
+    `<div class="emoji-opt ${em===selectedEmoji?'sel':''}" onclick="selEmoji('${em}')">${em}</div>`
+  ).join('');
+}
+
+function selEmoji(em) { selectedEmoji = em; renderEmojiGrid(); }
+
+function saveHabit() {
+  const name = document.getElementById('inp-name').value.trim();
+  if (!name) { document.getElementById('inp-name').focus(); return; }
+  const habits = load();
+  habits.push({ id: 'h' + Date.now(), name, emoji: selectedEmoji, done: {}, createdAt: Date.now() });
+  save(habits);
+  closeModal();
+  render();
+  showToast('Habit added');
+}
+
+// Toast
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// Date label
+const dayNames = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+document.getElementById('date-label').textContent = `${dayNames[today.getDay()]}, ${monthNames[today.getMonth()]} ${today.getDate()}`;
+
+// Init
+seedIfEmpty();
+render();
+
+// Keyboard shortcut
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeModal();
+  if (e.key === 'Enter' && document.getElementById('modal-overlay').classList.contains('open')) saveHabit();
+});
+</script>
+</body>
+</html>
